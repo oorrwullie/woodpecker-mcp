@@ -19,6 +19,7 @@ func TestGateway(t *testing.T){
   switch r.URL.Path {
   case "/api/repos/1/pipelines/8": _,_=w.Write([]byte(`{"status":"failure","token":"`+upstream+`"}`))
   case "/api/repos/1/logs/8/3": _,_=w.Write([]byte(strings.Repeat("x",maxBody+1)))
+  case "/api/healthz": w.WriteHeader(http.StatusNoContent)
   case "/api/version": http.Redirect(w,r,"/forbidden",302)
   default:t.Errorf("unexpected upstream path %s",r.URL.Path)
   }
@@ -36,6 +37,7 @@ func TestGateway(t *testing.T){
   {"GET","/repos/1/pipelines/../secrets",access,404,false},
   {"GET","/repos/1/logs/8/3",access,502,true},
   {"GET","/version",access,502,true},
+  {"GET","/health",access,200,true},
  }
  for _,c:=range cases{
   t.Run(c.method+c.path+c.token[:min(3,len(c.token))],func(t *testing.T){
