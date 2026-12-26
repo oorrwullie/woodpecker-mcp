@@ -66,6 +66,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter,r *http.Request){
  resp,err:=g.client.Do(req)
  if err!=nil{http.Error(w,"upstream unavailable",502);return}
  defer func(){ _ = resp.Body.Close() }()
+ if endpoint=="/api/healthz" && resp.StatusCode==http.StatusNoContent {
+  w.Header().Set("Content-Type","application/json")
+  _,_=w.Write([]byte(`{"status":"ok"}`));return
+ }
  if resp.StatusCode!=200{http.Error(w,fmt.Sprintf("upstream status %d",resp.StatusCode),502);return}
  body,err:=io.ReadAll(io.LimitReader(resp.Body,maxBody+1))
  if err!=nil||len(body)>maxBody{http.Error(w,"upstream response exceeds limit or failed",502);return}
