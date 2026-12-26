@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 test -z "$(git status --porcelain)"
 git rev-parse HEAD
 git rev-parse HEAD^{tree}
+export GOTOOLCHAIN=local
+export GOFLAGS=-mod=readonly
 go version
 node --version
 test -z "$(gofmt -l .)"
