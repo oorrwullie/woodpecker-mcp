@@ -23,3 +23,13 @@ func TestDecodedLogTail(t *testing.T){
  if !result.Truncated||len(result.Text)>32768||!strings.Contains(result.Text,"compile failed"){t.Fatal("incorrect tail")}
  for _,s:=range []string{"hidden-value",upstream,"metadata-hidden"}{if strings.Contains(result.Text,s){t.Fatal("sensitive data leaked")}}
 }
+
+func TestExactIdentifiersAndEscapedSecrets(t *testing.T) {
+ g:=&gateway{upstreamToken:"secret\"with-quote",accessToken:access}
+ input:=[]byte(`{"number":9007199254740993,"branch":"secret\"with-quote"}`)
+ output,err:=g.project("/api/repos/1/pipelines/8",input)
+ if err!=nil{t.Fatal(err)}
+ var p pipeline
+ if err=json.Unmarshal(output,&p);err!=nil{t.Fatal(err)}
+ if p.Number!=9007199254740993||p.Branch!="[REDACTED]"{t.Fatal("identifier or redaction corrupted")}
+}
