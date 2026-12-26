@@ -69,7 +69,9 @@ func (g *gateway) project(endpoint string,body []byte)([]byte,error){
  if err!=nil{return nil,err}
  // Redact decoded string values, not JSON syntax.
  var decoded any
- if err=json.Unmarshal(encoded,&decoded);err!=nil{return nil,err}
+ decoder:=json.NewDecoder(strings.NewReader(string(encoded)))
+ decoder.UseNumber()
+ if err=decoder.Decode(&decoded);err!=nil{return nil,err}
  var redact func(any) any
  redact=func(v any) any {
  switch x:=v.(type){
