@@ -73,7 +73,8 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter,r *http.Request){
  for _,secret:=range []string{g.upstreamToken,g.accessToken}{
   body=[]byte(strings.ReplaceAll(string(body),secret,"[REDACTED]"))
  }
- if !json.Valid(body){http.Error(w,"unexpected upstream response",502);return}
+ body,err=g.project(endpoint,body)
+ if err!=nil || !json.Valid(body){http.Error(w,"unexpected upstream response",502);return}
  w.Header().Set("Content-Type","application/json")
  _,_=w.Write(body)
 }
