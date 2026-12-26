@@ -10,7 +10,8 @@ const manifest=tools.map(({path,...tool})=>tool);
 function reply(id,result){return Response.json({jsonrpc:"2.0",id,result},{headers:{"Cache-Control":"no-store"}})}
 function fail(id,code,message){return Response.json({jsonrpc:"2.0",id,error:{code,message}},{headers:{"Cache-Control":"no-store"}})}
 export default {async fetch(request,env){
- if(new URL(request.url).pathname!=="/mcp"||request.method!=="POST")return new Response("Not found",{status:404});
+ if(new URL(request.url).pathname!=="/mcp"||new URL(request.url).search||request.method!=="POST")return new Response("Not found",{status:404});
+ if(request.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json")return new Response("Unsupported content",{status:415});
  if(request.headers.has("origin"))return new Response("Forbidden",{status:403});
  let msg;
  try{
@@ -19,9 +20,9 @@ export default {async fetch(request,env){
   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
   msg=JSON.parse(new TextDecoder().decode(bytes));
  }catch{return fail(null,-32700,"Invalid request")}
- if(!msg||msg.jsonrpc!=="2.0"||Array.isArray(msg)||!("id" in msg))return fail(null,-32600,"Invalid request");
+ if(!msg||msg.jsonrpc!=="2.0"||Array.isArray(msg)||!(typeof msg.id==="string"||Number.isSafeInteger(msg.id))||typeof msg.method!=="string")return fail(null,-32600,"Invalid request");
  const {id,method,params}=msg;
- if(method==="server/discover")return reply(id,{name:"woodpecker-mcp",version:"0.1.0",capabilities:{tools:{}}});
+ if(method==="server/discover")return reply(id,{supportedVersions:["2026-07-28"],capabilities:{tools:{}}});
  if(method==="tools/list")return reply(id,{tools:manifest});
  if(method!=="tools/call")return fail(id,-32601,"Unknown method");
  if(!env.WOODPECKER_SITE_OWNER_ID||request.headers.get("oai-authenticated-user-id")!==env.WOODPECKER_SITE_OWNER_ID)return new Response("Forbidden",{status:403});
