@@ -5,15 +5,16 @@ import (
  "net/http/httptest"
  "strings"
  "testing"
+ "sync/atomic"
 )
 
 const access = "fixture-access-token-01234567890123456789"
 const upstream = "fixture-upstream-token"
 
 func TestGateway(t *testing.T){
- calls:=0
+ var calls atomic.Int64
  server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-  calls++
+  calls.Add(1)
   if r.Method!="GET" || r.Header.Get("Authorization")!="Bearer "+upstream {t.Error("incorrect upstream request")}
   switch r.URL.Path {
   case "/api/repos/1/pipelines/8": _,_=w.Write([]byte(`{"status":"failure","token":"`+upstream+`"}`))
@@ -38,14 +39,14 @@ func TestGateway(t *testing.T){
  }
  for _,c:=range cases{
   t.Run(c.method+c.path+c.token[:min(3,len(c.token))],func(t *testing.T){
-   before:=calls
+   before:=calls.Load()
    req:=httptest.NewRequest(c.method,c.path,nil)
    req.Header.Set("Authorization","Bearer "+c.token)
    w:=httptest.NewRecorder()
    g.ServeHTTP(w,req)
    if w.Code!=c.status{t.Fatalf("status %d want %d",w.Code,c.status)}
    want:=0;if c.forwarded{want=1}
-   if calls-before!=want{t.Fatal("unexpected upstream call count")}
+   if calls.Load()-before!=int64(want){t.Fatal("unexpected upstream call count")}
    if strings.Contains(w.Body.String(),upstream)||strings.Contains(w.Body.String(),access){t.Fatal("credential leaked")}
   })
  }
