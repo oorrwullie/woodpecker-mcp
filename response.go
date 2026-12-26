@@ -4,6 +4,7 @@ import (
  "encoding/json"
  "regexp"
  "strings"
+ "unicode/utf8"
 )
 
 type step struct {
@@ -44,7 +45,7 @@ func (g *gateway) project(endpoint string,body []byte)([]byte,error){
   if err:=json.Unmarshal(body,&entries);err!=nil{return nil,err}
   var b strings.Builder
   for _,e:=range entries{
-   if e.Type==0||e.Type==1 {b.Write(e.Data)}
+   if e.Type==0||e.Type==1 {if b.Len()>0 {b.WriteByte('\n')}; b.Write(e.Data)}
   }
   raw:=b.String()
   for _,s:=range []string{g.upstreamToken,g.accessToken}{raw=strings.ReplaceAll(raw,s,"[REDACTED]")}
@@ -52,7 +53,7 @@ func (g *gateway) project(endpoint string,body []byte)([]byte,error){
   for i,line:=range lines{if sensitiveLine.MatchString(line){lines[i]="[REDACTED SENSITIVE LINE]"}}
   raw=strings.Join(lines,"\n")
   truncated:=len(raw)>32768
-  if truncated{raw=raw[len(raw)-32768:]}
+  if truncated{raw=raw[len(raw)-32768:]; for len(raw)>0 && !utf8.RuneStart(raw[0]) {raw=raw[1:]}}
   value=struct{Text string `json:"text"`;Truncated bool `json:"truncated"`}{raw,truncated}
  case strings.HasSuffix(endpoint,"/pipelines"):
   var p []pipeline
@@ -64,5 +65,18 @@ func (g *gateway) project(endpoint string,body []byte)([]byte,error){
   var p struct{Version string `json:"version,omitempty"`;Status string `json:"status,omitempty"`}
   if err:=json.Unmarshal(body,&p);err!=nil{return nil,err};value=p
  }
- return json.Marshal(value)
+ encoded,err:=json.Marshal(value)
+ if err!=nil{return nil,err}
+ // Redact decoded string values, not JSON syntax.
+ var decoded any
+ if err=json.Unmarshal(encoded,&decoded);err!=nil{return nil,err}
+ var redact func(any) any
+ redact=func(v any) any {
+ switch x:=v.(type){
+ case string: for _,secret:=range []string{g.upstreamToken,g.accessToken}{x=strings.ReplaceAll(x,secret,"[REDACTED]")};return x
+ case []any: for i,item:=range x{x[i]=redact(item)}
+ case map[string]any: for k,item:=range x{x[k]=redact(item)}
+ };return v
+ }
+ return json.Marshal(redact(decoded))
 }
