@@ -40,10 +40,13 @@ Never expose the upstream credential to the Site.
 
 ## Site
 
-Package site/worker.mjs as dist/server/index.js in a new owner-private
-Site with MCP capability. Set server-side WOODPECKER_GATEWAY_URL to the
+Integrate site/worker.mjs as the woodpecker_ namespace in the existing
+owner-private McDonald’s Cupcake Party Site and installed MCP plugin.
+Do not create a new Site or plugin, replace the existing gateway, change its
+audience, or remove existing tools, bindings or credentials. Validate the
+combined build and all existing integration contracts. Set server-side WOODPECKER_GATEWAY_URL to the
 approved HTTPS origin, WOODPECKER_GATEWAY_TOKEN as a secret, and
-WOODPECKER_SITE_OWNER_ID to the verified platform-scoped identity.
+WOODPECKER_SITE_OWNER_ID to the verified platform-scoped identity returned by the private gateway_identity tool.
 Do not trust identity headers outside the native Site runtime.
 
 Publication requires operator approval. Verify discovery, owner rejection,

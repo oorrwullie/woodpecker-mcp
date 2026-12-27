@@ -13,7 +13,8 @@ Run:
 
 The output directory must not exist. Record commit, tree and SHA256SUMS.
 Transfer the binary to Terry using an existing trusted administrative SSH
-connection. Transfer the Site directory to the laptop. Verify hashes at
+connection. The adapter is integrated into the existing Cupcake Party Site, not a
+new Site. Verify hashes at
 destination. Never transfer production credentials through Reg.
 
 ## 2. Terry: gateway
@@ -62,8 +63,9 @@ Restart the tunnel once and verify unauthenticated health still returns 401.
 Review and back up Routy configuration. Choose an unused DNS hostname.
 Add HTTPS ingress to http://127.0.0.1:8192 and verify certificate and
 unauthenticated rejection. Do not modify existing CI or Holodeck routes.
-Publish the staged Site privately with MCP capability and set the three
-server-side environment values described in commissioning.md. Read the
+Set the three server-side environment values on the existing private
+Cupcake Party Site described in commissioning.md. Publish the verified
+combined gateway only after approval; retain its existing plugin and tools. Read the
 gateway token directly from Terry's root-only environment file into the
 Site secret field; do not paste it into chat.
 

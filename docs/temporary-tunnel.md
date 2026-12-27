@@ -54,15 +54,17 @@ Never expose port 8192 directly. Existing CI UI and agent routes are unchanged.
 
 ## Acceptance
 
-Publish the owner-private Site using the verified worker and server secrets.
-Verify the eleven-tool surface, enabled capabilities, exact pipeline commit and a real failed step log.
+Publish the verified combined gateway on the existing owner-private
+Cupcake Party Site, retaining all other tools and server secrets.
+Verify the eleven Woodpecker tools within the shared plugin, enabled capabilities, exact pipeline commit and a real failed step log.
 Verify non-owner and unauthorized repository rejection.
 Record gateway commit/tree, host service states and actual tool results,
 without credentials. No production Smiddy deployment is authorized here.
 
 ## Rollback
 
-Disable/unpublish the Site, remove only its Routy route and DNS record,
+Revoke only Woodpecker gateway access; do not disable/unpublish the shared
+Site. Remove only the Woodpecker Routy route and DNS record,
 disable and stop woodpecker-mcp-tunnel on Gary and woodpecker-mcp on Terry.
 Remove only the dedicated SSH authorized key and Match fragment, validate
 sshd -t and reload. Revoke dedicated Woodpecker credential and gateway token.
