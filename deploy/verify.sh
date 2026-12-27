@@ -15,5 +15,6 @@ go vet ./...
 go build -o /dev/null ./...
 for script in deploy/*.sh; do sh -n "$script"; done
 node --test site/worker.test.mjs
+python3 -B deploy/test-commission-laptop.py
 test -z "$(git status --porcelain)"
 echo "Gateway verification passed"

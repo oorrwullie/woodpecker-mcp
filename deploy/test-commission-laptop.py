@@ -1,0 +1,63 @@
+"""Local orchestration contract tests; no external host contact."""
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch, call
+import tempfile
+
+spec = importlib.util.spec_from_file_location("commission", Path(__file__).with_name("commission-laptop.py"))
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+class CoordinatorTests(unittest.TestCase):
+    def test_no_apply_no_host_access(self):
+        with patch.object(m, "remote") as remote:
+            with self.assertRaises(SystemExit):
+                m.install(SimpleNamespace(apply=False))
+            with self.assertRaises(SystemExit):
+                m.acceptance(SimpleNamespace(apply=False))
+            remote.assert_not_called()
+
+    def test_strict_ssh(self):
+        with patch.object(m, "run") as run:
+            m.remote("user@gary", "printf", "hello; no injection")
+            args = run.call_args.args
+            self.assertIn("StrictHostKeyChecking=yes", args)
+            self.assertIn("ControlPath=none", args)
+            self.assertEqual(args[-1], "printf 'hello; no injection'")
+            with self.assertRaises(ValueError):
+                m.remote("-bad", "true")
+
+    def test_public_ingress_rejects_wrong_status(self):
+        a = SimpleNamespace(project="woodpecker", hostname="ci.example.com")
+        with patch.object(m, "run", return_value="502") as run:
+            with self.assertRaises(ValueError):
+                m.verify(a)
+            self.assertNotIn("-k", run.call_args.args)
+        with patch.object(m, "run", return_value="401"):
+            m.verify(a)
+
+    def test_enrollment_public_only_and_independent_host_key(self):
+        a = SimpleNamespace(gary="gary")
+        with tempfile.TemporaryDirectory() as d, patch.object(m, "sudo") as sudo, \
+                patch.object(m, "export_public") as export, patch.object(m, "public_copy") as copy, \
+                patch.object(m, "remote", side_effect=[None, "256 SHA256:test host (ED25519)"]) as remote, \
+                patch.object(m, "run", return_value="256 SHA256:test host (ED25519)"), \
+                patch("builtins.input", return_value="yes"):
+            key, fp = m.enroll(a, "terry", "/tmp/t/deploy", "/tmp/g/deploy", "woodpecker-mcp-tunnel", Path(d))
+            self.assertEqual((key,fp), ("/tmp/g/host.pub","SHA256:test"))
+            sudo.assert_has_calls([call("terry","systemctl","reload","ssh")])
+            remote.assert_any_call("terry","true")
+            self.assertTrue(all(str(c.args[1]).endswith(".pub") for c in export.call_args_list))
+            self.assertEqual(copy.call_count, 4)
+
+    def test_path_validation(self):
+        for p in ("relative", "/tmp/../etc/key", "/tmp/x;cmd", "/tmp/foo bar"):
+            with self.assertRaises(ValueError):
+                m.verify_path(p)
+
+
+if __name__ == "__main__":
+    unittest.main()
