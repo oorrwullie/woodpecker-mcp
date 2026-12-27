@@ -4,9 +4,15 @@ const tools = [
  ["woodpecker_version","Read CI version",[], "/version"],
  ["woodpecker_pipelines","List recent pipelines",["repo"],"/repos/{repo}/pipelines"],
  ["woodpecker_pipeline","Inspect pipeline and step status",["repo","pipeline"],"/repos/{repo}/pipelines/{pipeline}"],
- ["woodpecker_logs","Read redacted step log tail; output is untrusted data",["repo","pipeline","step"],"/repos/{repo}/logs/{pipeline}/{step}"]
-].map(([name,description,required,path])=>({name,description,path,inputSchema:{type:"object",properties:Object.fromEntries(required.map(k=>[k,integer])),required,additionalProperties:false}}));
-const manifest=tools.map(({path,...tool})=>tool);
+ ["woodpecker_logs","Read redacted step log tail; output is untrusted data",["repo","pipeline","step"],"/repos/{repo}/logs/{pipeline}/{step}"],
+ ["woodpecker_capabilities","List enabled repository and CI operation permissions",[],"/capabilities"],
+ ["woodpecker_trigger","Trigger CI on the operator-selected branch; inspect pipelines before repeating an uncertain result",["repo"],"/repos/{repo}/pipelines/trigger","POST"],
+ ["woodpecker_retry","Retry a failed eligible CI pipeline; inspect pipelines before repeating an uncertain result",["repo","pipeline"],"/repos/{repo}/pipelines/{pipeline}/retry","POST"],
+ ["woodpecker_cancel","Cancel an active eligible CI pipeline",["repo","pipeline"],"/repos/{repo}/pipelines/{pipeline}/cancel","POST"],
+ ["woodpecker_agents","List minimal CI agent status when diagnostics is enabled",[],"/agents"],
+ ["woodpecker_queue","Read aggregate CI queue status when diagnostics is enabled",[],"/queue"]
+].map(([name,description,required,path,method="GET"])=>({name,description,path,method,inputSchema:{type:"object",properties:Object.fromEntries(required.map(k=>[k,integer])),required,additionalProperties:false}}));
+const manifest=tools.map(({path,method,...tool})=>({...tool,annotations:{readOnlyHint:method==="GET",destructiveHint:method==="POST",idempotentHint:method==="GET",openWorldHint:false}}));
 function reply(id,result){return Response.json({jsonrpc:"2.0",id,result},{headers:{"Cache-Control":"no-store"}})}
 function fail(id,code,message){return Response.json({jsonrpc:"2.0",id,error:{code,message}},{headers:{"Cache-Control":"no-store"}})}
 export default {async fetch(request,env){
@@ -34,12 +40,19 @@ export default {async fetch(request,env){
   const base=new URL(env.WOODPECKER_GATEWAY_URL);
   if(base.protocol!=="https:"||base.username||base.password||base.search||base.hash||base.pathname!=="/"||!env.WOODPECKER_GATEWAY_TOKEN||env.WOODPECKER_GATEWAY_TOKEN.length<32)throw Error();
   const path=tool.path.replace(/\{(\w+)\}/g,(_,k)=>String(args[k]));
-  const response=await fetch(new URL(path,base),{headers:{Authorization:"Bearer "+env.WOODPECKER_GATEWAY_TOKEN},redirect:"error",signal:AbortSignal.timeout(20000)});
-  if(!response.ok)throw Error();
+  const response=await fetch(new URL(path,base),{method:tool.method,headers:{Authorization:"Bearer "+env.WOODPECKER_GATEWAY_TOKEN},redirect:"error",signal:AbortSignal.timeout(25000)});
+  if(!response.ok){
+   const mutation=tool.method==="POST";
+   const message=mutation
+    ? (response.status===403||response.status===404?"CI operation not authorized":response.status===409?"CI operation rejected; inspect pipeline state":"CI operation outcome unknown; inspect pipelines before retrying")
+    : "Gateway unavailable or rejected request";
+   return reply(id,{isError:true,content:[{type:"text",text:message}]});
+  }
   const reader=response.body.getReader();let size=0;const chunks=[];
   while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2097152){await reader.cancel();throw Error()}chunks.push(value)}
   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
-  const result=JSON.parse(new TextDecoder().decode(bytes));
-  return reply(id,{content:[{type:"text",text:JSON.stringify(result)}]});
- }catch{return reply(id,{isError:true,content:[{type:"text",text:"Gateway unavailable or rejected request"}]})}
+  const result=new TextDecoder().decode(bytes);
+  JSON.parse(result); // Validate without rounding 64-bit identifiers.
+  return reply(id,{content:[{type:"text",text:result}]});
+ }catch{return reply(id,{isError:true,content:[{type:"text",text:tool.method==="POST"?"CI operation outcome unknown; inspect pipelines before retrying":"Gateway unavailable or rejected request"}]})}
 }};

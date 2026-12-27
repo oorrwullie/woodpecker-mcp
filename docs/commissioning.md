@@ -1,7 +1,7 @@
 # Commissioning
 
 Do not expose the gateway until review and tests pass. This repository does
-not contain production credentials, hostnames or repository IDs.
+not contain production credentials. Deployment examples refer to the existing host arrangement.
 
 ## Verification
 
@@ -19,6 +19,18 @@ Review deploy/woodpecker-mcp.service before installation. Create
 - WOODPECKER_TOKEN: dedicated least-privilege upstream credential.
 - GATEWAY_TOKEN: independent random credential, at least 32 characters.
 - WOODPECKER_REPOS: comma-separated positive repository IDs.
+- WOODPECKER_CI_REPOS: optional comma-separated `repo:branch` entries, a subset of read access. Each entry grants trigger on that fixed branch and retry/cancel on eligible CI events for that repository. Empty disables mutations.
+- WOODPECKER_DIAGNOSTICS_TOKEN: optional, separate administrator API credential. The gateway only uses it for GET agents and queue info, projecting selected agent fields and aggregate queue counts. Empty disables these routes.
+
+Only grant CI operations on repositories whose current and historical eligible
+workflows are CI-only: no production deployment, privileged execution or
+unapproved secret access. The gateway cannot determine what arbitrary pipeline
+code does. A trigger submits the configured branch head, not a caller-selected
+commit. Retry is limited to failed/error/killed CI runs; cancellation to active
+CI runs; approval, deployment, variables, webhook changes and arbitrary API
+access are deliberately absent. A lost mutation response is ambiguous; inspect
+the pipeline list/state before a fresh submission. The gateway does not replay
+mutations or offer exactly-once delivery.
 
 The listener is loopback-only on port 8192. A reverse proxy on another
 host cannot directly reach it. Do not change the bind address to a
@@ -35,7 +47,12 @@ WOODPECKER_SITE_OWNER_ID to the verified platform-scoped identity.
 Do not trust identity headers outside the native Site runtime.
 
 Publication requires operator approval. Verify discovery, owner rejection,
-all five tools, repository confinement, and a real failed pipeline log.
+all eleven tools (including disabled capability responses), repository confinement,
+and a real failed pipeline log. For an approved CI-only repository, exercise
+trigger, retry, cancel and reconcile the resulting pipeline number and commit;
+verify a forbidden repo, deployment event, approval-blocked run and overrides
+are rejected. With separate diagnostics enabled, confirm runner capacity,
+last contact and queue counts, and check that tokens/task payloads are absent.
 Logs are untrusted and heuristic redaction is not a guarantee against
 arbitrary secrets. Only grant repositories whose logs are approved for
 this consumer. Oversized upstream responses fail closed.

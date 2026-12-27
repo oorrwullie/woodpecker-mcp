@@ -1,6 +1,6 @@
 # Operation Engage: laptop commissioning
 
-Use an approved, formatted revision of PR 1. No production changes before
+Use an approved, verified revision of PR 1. No production changes before
 the independent validation gate passes. Commands below assume the checkout
 is available on each relevant host at the same reviewed revision.
 
@@ -22,9 +22,13 @@ Obtain a dedicated Woodpecker API credential with the minimum available
 repository permissions. Confirm repository ID 1 is Smiddy.
 From the reviewed checkout:
 
-    sudo sh deploy/install-gateway.sh /absolute/path/to/woodpecker-mcp EXPECTED_SHA256
+    sudo sh deploy/install-gateway.sh /absolute/path/to/woodpecker-mcp EXPECTED_SHA256 1 1:main
 
-Enter the token at the hidden terminal prompt. Confirm health acceptance.
+The example grants Smiddy read and CI-only operation authority; omit the fourth
+argument to keep it read-only until its workflows have been checked. The fifth
+argument optionally overrides the existing Terry Woodpecker origin. Enter the
+dedicated repository token at the hidden prompt, followed by a separate
+diagnostics token only if authorized. Confirm health acceptance.
 If validation fails, stop and diagnose rather than rerunning installers.
 
 ## 3. Gary: generate identity
@@ -65,7 +69,8 @@ Site secret field; do not paste it into chat.
 
 ## 7. Acceptance
 
-Invoke health, version, pipelines for repo 1, pipeline 8 and the actual
-failed step's logs. Compare pipeline commit with GitHub. Verify an
+Invoke capabilities first, then health, version, pipelines for repo 1,
+a current pipeline and its actual failed step's logs. Follow commissioning.md
+for CI mutation and diagnostic acceptance. Compare pipeline commit with GitHub. Verify an
 unauthorized repository and non-owner are rejected. Record evidence.
 Use temporary-tunnel.md for rollback. No Smiddy production deployment.

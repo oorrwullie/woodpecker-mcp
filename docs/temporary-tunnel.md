@@ -55,7 +55,7 @@ Never expose port 8192 directly. Existing CI UI and agent routes are unchanged.
 ## Acceptance
 
 Publish the owner-private Site using the verified worker and server secrets.
-Verify all five tools, exact pipeline commit and a real failed step log.
+Verify the eleven-tool surface, enabled capabilities, exact pipeline commit and a real failed step log.
 Verify non-owner and unauthorized repository rejection.
 Record gateway commit/tree, host service states and actual tool results,
 without credentials. No production Smiddy deployment is authorized here.

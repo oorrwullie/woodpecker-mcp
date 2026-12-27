@@ -3,8 +3,14 @@ set -eu
 cd "$(dirname "$0")"
 test "$(id -u)" = 0
 test "$(hostname -s | tr '[:upper:]' '[:lower:]')" = terry
-test "$#" = 2
-# Arguments: absolute validated ARM64 binary path and expected SHA256.
+test "$#" -ge 3 && test "$#" -le 5
+# Arguments: binary, SHA256, read repo IDs, optional CI repo:branch list, optional upstream origin.
+repos=$3
+ci=${4:-}
+origin=${5:-http://192.168.68.59:8000}
+case "$repos" in ''|*[!0-9,]*) echo "Invalid repository IDs" >&2; exit 1;; esac
+case "$ci" in *[!A-Za-z0-9._:/,-]*) echo "Invalid CI permissions" >&2; exit 1;; esac
+case "$origin" in *[!A-Za-z0-9.:/\-]*) echo "Invalid upstream origin" >&2; exit 1;; esac
 case "$1" in /*) ;; *) exit 1;; esac
 test "$(sha256sum "$1" | awk '{print $1}')" = "$2"
 test ! -e /usr/local/bin/woodpecker-mcp
@@ -18,14 +24,17 @@ saved=$(stty -g </dev/tty)
 trap 'stty "$saved" </dev/tty' EXIT HUP INT TERM
 stty -echo </dev/tty
 IFS= read -r token </dev/tty
+printf '\nOptional separate Woodpecker admin diagnostics token (empty disables): ' >&2
+IFS= read -r diagnostics </dev/tty
 stty "$saved" </dev/tty
 trap - EXIT HUP INT TERM
 printf '\n' >&2
 case "$token" in ''|*[!A-Za-z0-9._~-]*) echo "Unsupported token format" >&2; exit 1;; esac
+case "$diagnostics" in *[!A-Za-z0-9._~-]*) echo "Unsupported diagnostics token format" >&2; exit 1;; esac
 gateway=$(openssl rand -hex 32)
 install -d -m 0700 /etc/woodpecker-mcp
-printf 'WOODPECKER_URL=http://192.168.68.59:8000\nWOODPECKER_TOKEN=%s\nGATEWAY_TOKEN=%s\nWOODPECKER_REPOS=1\n' "$token" "$gateway" > /etc/woodpecker-mcp/gateway.env
-unset token
+printf 'WOODPECKER_URL=%s\nWOODPECKER_TOKEN=%s\nGATEWAY_TOKEN=%s\nWOODPECKER_REPOS=%s\nWOODPECKER_CI_REPOS=%s\nWOODPECKER_DIAGNOSTICS_TOKEN=%s\n' "$origin" "$token" "$gateway" "$repos" "$ci" "$diagnostics" > /etc/woodpecker-mcp/gateway.env
+unset token diagnostics
 install -m 0755 "$1" /usr/local/bin/woodpecker-mcp
 install -m 0644 woodpecker-mcp.service /etc/systemd/system/
 systemd-analyze verify /etc/systemd/system/woodpecker-mcp.service
