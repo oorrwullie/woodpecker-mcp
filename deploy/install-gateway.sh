@@ -52,7 +52,12 @@ install -m 0755 "$1" /usr/local/bin/woodpecker-mcp
 install -m 0644 woodpecker-mcp.service /etc/systemd/system/
 systemd-analyze verify /etc/systemd/system/woodpecker-mcp.service
 systemctl daemon-reload
-systemctl enable --now woodpecker-mcp.service
+if [ -n "$lan" ]; then
+ # Do not persist LAN mode until the external peer checks pass.
+ systemctl start woodpecker-mcp.service
+else
+ systemctl enable --now woodpecker-mcp.service
+fi
 for i in 1 2 3 4 5; do
  code=$(curl --noproxy '*' --max-time 3 -s -o /dev/null -w '%{http_code}' "http://$health_ip:8192/health" || true)
  if [ "$code" = 401 ]; then
