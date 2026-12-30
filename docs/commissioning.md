@@ -41,8 +41,8 @@ allowed for local health checks), regardless of forwarded headers. The
 operator must configure and verify a persistent Terry host firewall
 allowing TCP/8192 only from Gary and local traffic before enabling the
 listener. The laptop coordinator verifies that Gary receives HTTP 401
-without a token and Reg cannot reach the TCP listener, stopping the
-service if either check fails. Never use a wildcard or public listener.
+without a token and Reg cannot reach the TCP listener. Boot enablement
+occurs only after both checks pass; failure stops and disables the service. Never use a wildcard or public listener.
 
 This temporary mode deliberately sends the gateway bearer credential and
 CI traffic as HTTP on the trusted LAN; an on-path attacker can read or
