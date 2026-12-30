@@ -32,11 +32,23 @@ access are deliberately absent. A lost mutation response is ambiguous; inspect
 the pipeline list/state before a fresh submission. The gateway does not replay
 mutations or offer exactly-once delivery.
 
-The listener is loopback-only on port 8192. A reverse proxy on another
-host cannot directly reach it. Do not change the bind address to a
-public interface. Establish an authenticated encrypted private transport
-or colocate ingress first. Public ingress must use HTTPS and rate limits.
-Never expose the upstream credential to the Site.
+The listener defaults to `127.0.0.1:8192`. For the temporary trusted-LAN
+configuration only, explicitly set `WOODPECKER_LAN_IP` to Terry's private
+IPv4 address and `WOODPECKER_INGRESS_IP` to Gary's private IPv4 address.
+Both values must be distinct private IPv4 addresses. The gateway rejects
+HTTP requests from any other TCP peer (Terry's own listener address is
+allowed for local health checks), regardless of forwarded headers. The
+operator must configure and verify a persistent Terry host firewall
+allowing TCP/8192 only from Gary and local traffic before enabling the
+listener. The laptop coordinator verifies that Gary receives HTTP 401
+without a token and Reg cannot reach the TCP listener, stopping the
+service if either check fails. Never use a wildcard or public listener.
+
+This temporary mode deliberately sends the gateway bearer credential and
+CI traffic as HTTP on the trusted LAN; an on-path attacker can read or
+alter them. Public ingress must still use HTTPS and rate limits. Never
+expose the upstream credential to the Site. The permanent replacement is
+Fiere with native Unix socket support in Routy and the gateway; deferred.
 
 ## Site
 
@@ -61,4 +73,5 @@ arbitrary secrets. Only grant repositories whose logs are approved for
 this consumer. Oversized upstream responses fail closed.
 
 The initial relay uses bearer authentication, not request signatures.
-TLS is mandatory; do not deploy over unprotected cross-host HTTP.
+TLS is mandatory for public ingress. The explicitly approved temporary
+Gary-to-Terry LAN hop above is the sole exception.
