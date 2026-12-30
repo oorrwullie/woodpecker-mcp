@@ -9,16 +9,16 @@ is available on each relevant host at the same reviewed revision.
 From the laptop, use Python 3.8+ and existing trusted SSH aliases (defaults
 are `gary`, `terry`, `reg`; override with options before the subcommand).
 The script checks host identity and known host keys, stages the exact
-reviewed source on Reg, builds verified native releases, transfers only
-public enrollment material and the gateway binary, and performs tunnel
-restart checks. Git acquisition occurs on trusted machines outside Holosuites.
+reviewed source on Reg, builds verified native releases, transfers the gateway binary, and checks the source-restricted trusted-LAN
+listener for Woodpecker. The separate Holodeck relay retains its restricted
+SSH enrollment and tunnel checks. Git acquisition occurs on trusted machines outside Holosuites.
 Receipts contain paths, commit and digests only. No private key or API token
 is transferred to the laptop via the coordinator.
 
 Have clean local checkouts of approved Woodpecker and Holodeck commits,
 working SSH key authentication, the native verified Go toolchain and Go
 module cache on Reg, and keep a separate administrative SSH terminal open
-on Terry/Reg during each SSH reload. Verify the expected LAN addresses.
+on Terry/Reg during each Holodeck SSH reload. Verify the expected LAN addresses.
 Check memory/disk headroom before the Holodeck runtime preparation.
 
 ```sh
@@ -35,17 +35,23 @@ REG_GO=/absolute/reg/go/bin/go
 python3 deploy/commission-laptop.py build woodpecker \
   --repo "$WP_REPO" --commit "$WP_SHA" --go "$REG_GO" --receipt wp-release.json
 python3 deploy/commission-laptop.py install woodpecker --apply \
-  --repo "$WP_REPO" --receipt wp-release.json --repos 1
+  --repo "$WP_REPO" --receipt wp-release.json --repos 1,3 --ci 1:main,3:main
 ```
 
-Confirm repository ID 1 is Smiddy before installation; this starts
-read-only. Add `--ci 1:main` only after explicitly approving that branch
-and eligible CI-only workflows. The installer prompts for the upstream
+Confirm repository IDs 1 and 3 are Smiddy and Holodeck, respectively.
+Before starting the LAN listener, inspect Terry's existing firewall and
+configure a persistent TCP/8192 rule allowing Gary only (and local
+traffic); do not replace existing rules. The coordinator will ask for
+confirmation and then verify that Gary receives HTTP 401 and Reg cannot
+connect. The direct LAN hop is unencrypted; public HTTPS and bearer
+authentication remain mandatory. Grant `--ci 1:main,3:main` only after
+approving those CI-only repositories and branches. Omit `--ci` for read-only. The installer prompts for the upstream
 credential with echo disabled; the diagnostics token is optional. The
 receipt is exclusive create; a failed host installer is NOT automatically
 retried. Inspect the specific service and preserve existing SSH sessions.
 
-Finish Woodpecker ingress and actual MCP acceptance before Holodeck
+Configure Routy to forward to `http://192.168.68.59:8192` after firewall
+acceptance. No Woodpecker SSH tunnel is needed. Finish Woodpecker ingress and actual MCP acceptance before Holodeck
 commissioning. Build Holodeck while waiting on CI if Reg has headroom:
 
 ```sh
@@ -116,54 +122,37 @@ destination. Never transfer production credentials through Reg.
 ## 2. Terry: gateway
 
 Obtain a dedicated Woodpecker API credential with the minimum available
-repository permissions. Confirm repository ID 1 is Smiddy.
-From the reviewed checkout:
+repository permissions. Confirm the Smiddy and Holodeck repository IDs.
+Inspect and restrict Terry's persistent firewall before installation. Allow
+TCP/8192 on Terry's private interface from Gary only, plus local traffic;
+reject other sources. Do not replace existing firewall rules, alter SSH,
+or forward the port externally. Review the actual host firewall rather
+than assuming a particular firewall manager.
 
-    sudo sh deploy/install-gateway.sh /absolute/path/to/woodpecker-mcp EXPECTED_SHA256 1 1:main
+From the reviewed checkout, install with the approved scope:
 
-The example grants Smiddy read and CI-only operation authority; omit the fourth
-argument to keep it read-only until its workflows have been checked. The fifth
-argument optionally overrides the existing Terry Woodpecker origin. Enter the
-dedicated repository token at the hidden prompt, followed by a separate
-diagnostics token only if authorized. Confirm health acceptance.
-If validation fails, stop and diagnose rather than rerunning installers.
+    sudo sh deploy/install-gateway.sh /absolute/path/to/woodpecker-mcp EXPECTED_SHA256 1,3 1:main,3:main http://192.168.68.59:8000 192.168.68.59 192.168.68.66
 
-## 3. Gary: generate identity
+The final two arguments explicitly select temporary LAN mode. Omit them
+for loopback-only. The installer prompts for confirmation of the firewall
+and the dedicated API token with echo disabled. It verifies local
+unauthenticated rejection and authenticated health. Confirm on Gary that
+`curl --noproxy '*' --max-time 5 -s -o /dev/null -w '%{http_code}' http://192.168.68.59:8192/health`
+returns 401; the same check on Reg must fail to connect (000). If either
+check fails, stop the gateway and inspect firewall and listener state.
 
-    sudo sh deploy/prepare-gary.sh
-
-Copy only the emitted public key to a file on Terry through trusted SSH.
-
-## 4. Terry: enroll
-
-    sudo sh deploy/prepare-terry.sh /absolute/path/to/gary.pub
-
-Keep the existing administrative connection open. Verify effective SSH
-policy and reload the existing SSH service only after review:
-
-    sudo systemctl reload ssh
-
-Verify a second administrative connection. Transfer Terry's host public
-key to Gary via trusted administrative SSH; independently compare the
-fingerprint emitted by the enrollment script.
-
-## 5. Gary: activate
-
-    sudo sh deploy/activate-gary.sh /absolute/path/to/terry-host.pub SHA256:FINGERPRINT
-
-Confirm the service is active and port 8192 is loopback only.
-Restart the tunnel once and verify unauthenticated health still returns 401.
-
-## 6. Ingress and Site
+## 3. Ingress and Site
 
 Review and back up Routy configuration. Choose an unused DNS hostname.
-Add HTTPS ingress to http://127.0.0.1:8192 and verify certificate and
-unauthenticated rejection. Do not modify existing CI or Holodeck routes.
-Set the three server-side environment values on the existing private
-Cupcake Party Site described in commissioning.md. Publish the verified
-combined gateway only after approval; retain its existing plugin and tools. Read the
-gateway token directly from Terry's root-only environment file into the
-Site secret field; do not paste it into chat.
+Add HTTPS ingress to `http://192.168.68.59:8192`, verify certificate and
+unauthenticated rejection, and verify existing routes. Do not modify
+existing CI or Holodeck routes. Set the three server-side environment
+values on the existing private Cupcake Party Site described in
+commissioning.md. Read the gateway token directly from Terry's root-only
+environment file into the Site secret field; do not paste it into chat.
+Publish the existing Site with the updated secret revision and retain its
+existing plugin and tools. The direct LAN hop is unencrypted until Fiere
+Unix socket support is commissioned.
 
 ## 7. Acceptance
 
@@ -171,4 +160,7 @@ Invoke capabilities first, then health, version, pipelines for repo 1,
 a current pipeline and its actual failed step's logs. Follow commissioning.md
 for CI mutation and diagnostic acceptance. Compare pipeline commit with GitHub. Verify an
 unauthorized repository and non-owner are rejected. Record evidence.
-Use temporary-tunnel.md for rollback. No Smiddy production deployment.
+For Woodpecker rollback, remove only the new Routy route and stop/disable
+`woodpecker-mcp.service`; remove only the dedicated firewall rule after
+confirming no listener remains. `temporary-tunnel.md` describes the former
+SSH transport, not the current Woodpecker path. No Smiddy production deployment.
