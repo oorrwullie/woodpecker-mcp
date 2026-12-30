@@ -201,19 +201,25 @@ def install(a):
             if a.ci and not re.fullmatch(r"[1-9][0-9]*:[A-Za-z0-9._/-]+(,[1-9][0-9]*:[A-Za-z0-9._/-]+)*", a.ci):
                 raise ValueError("Invalid CI allowlist")
             src = Path(a.repo).resolve() / "deploy"
-            gscripts = distribute(a.gary, src)
             tscripts = distribute(a.terry, src)
             binary = str(Path(tscripts).parent / "woodpecker-mcp")
             public_copy(f"{a.reg}:{r['binary']}", local / "woodpecker-mcp")
             if digest(local / "woodpecker-mcp") != r["sha256"]:
                 raise ValueError("Binary digest mismatch during transfer")
             public_copy(local / "woodpecker-mcp", f"{a.terry}:{binary}")
-            sudo(a.terry, "sh", tscripts + "/install-gateway.sh", binary, r["sha256"], a.repos, a.ci)
-            key, fp = enroll(a, a.terry, tscripts, gscripts, "woodpecker-mcp-tunnel", local)
-            sudo(a.gary, "sh", gscripts + "/activate-gary.sh", key, fp)
-            sudo(a.gary, "systemctl", "restart", "woodpecker-mcp-tunnel")
-            remote(a.gary, "sh", "-ec", 'for i in 1 2 3 4 5; do test "$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8192/health || true)" = 401 && exit 0; sleep 2; done; exit 1')
-            print("Woodpecker local transport accepted. Routy HTTPS target: http://127.0.0.1:8192")
+            target = "http://" + HOSTS["terry"] + ":8192"
+            sudo(a.terry, "sh", tscripts + "/install-gateway.sh", binary, r["sha256"],
+                 a.repos, a.ci, "http://" + HOSTS["terry"] + ":8000",
+                 HOSTS["terry"], HOSTS["gary"])
+            try:
+                # Gary can reach the listener, but cannot authenticate without the gateway token.
+                remote(a.gary, "sh", "-ec", 'test "$(curl --noproxy \'*\' -s -o /dev/null -w "%{http_code}" --max-time 5 "$1/health" || true)" = 401', "verify", target)
+                # Reg is deliberately not allowed: a 403 is insufficient to prove host firewall isolation.
+                remote(a.reg, "sh", "-ec", 'test "$(curl --noproxy \'*\' -s -o /dev/null -w "%{http_code}" --max-time 5 "$1/health" || true)" = 000', "verify", target)
+            except (OSError, subprocess.CalledProcessError):
+                sudo(a.terry, "systemctl", "stop", "woodpecker-mcp.service")
+                raise
+            print("Woodpecker trusted-LAN transport accepted. Routy HTTPS target: " + target)
         else:
             if not all((a.client_cert, a.client_key, a.server_ca)):
                 raise ValueError("Holodeck requires dedicated, already authorized relay principal on Reg")
