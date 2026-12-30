@@ -216,8 +216,9 @@ def install(a):
                 remote(a.gary, "sh", "-ec", 'test "$(curl --noproxy \'*\' -s -o /dev/null -w "%{http_code}" --max-time 5 "$1/health" || true)" = 401', "verify", target)
                 # Reg is deliberately not allowed: a 403 is insufficient to prove host firewall isolation.
                 remote(a.reg, "sh", "-ec", 'test "$(curl --noproxy \'*\' -s -o /dev/null -w "%{http_code}" --max-time 5 "$1/health" || true)" = 000', "verify", target)
-            except (OSError, subprocess.CalledProcessError):
-                sudo(a.terry, "systemctl", "stop", "woodpecker-mcp.service")
+                sudo(a.terry, "systemctl", "enable", "woodpecker-mcp.service")
+            except (OSError, subprocess.CalledProcessError, KeyboardInterrupt):
+                sudo(a.terry, "systemctl", "disable", "--now", "woodpecker-mcp.service")
                 raise
             print("Woodpecker trusted-LAN transport accepted. Routy HTTPS target: " + target)
         else:
