@@ -2,7 +2,7 @@ when:
   - event: pull_request
     branch: main
     path:
-      exclude: ["docs/**", "*.md", "**/*.md", ".github/workflows/**"]
+      exclude: ["docs/**", "*.md", "**/*.md", ".github/workflows/**", ".woodpecker.yml"]
       on_empty: false
   - event: manual
 steps:
