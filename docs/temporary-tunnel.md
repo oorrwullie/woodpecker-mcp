@@ -1,5 +1,7 @@
 # Temporary ingress commissioning
 
+Historical alternative for Woodpecker; the approved temporary trusted-LAN deployment uses no persistent SSH tunnel. See laptop-session.md.
+
 Operator approval is required before installation. This temporary transport
 will be retired after Routy Sidekick is commissioned and independently verified.
 
