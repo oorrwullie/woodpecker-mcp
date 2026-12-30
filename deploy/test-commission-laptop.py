@@ -67,9 +67,10 @@ class CoordinatorTests(unittest.TestCase):
                 if blocked:
                     with self.assertRaises(m.subprocess.CalledProcessError):
                         m.install(a)
-                    sudo.assert_called_with("terry", "systemctl", "stop", "woodpecker-mcp.service")
+                    sudo.assert_called_with("terry", "systemctl", "disable", "--now", "woodpecker-mcp.service")
                 else:
                     m.install(a)
+                    sudo.assert_called_with("terry", "systemctl", "enable", "woodpecker-mcp.service")
                 distribute.assert_called_once_with("terry", Path(a.repo) / "deploy")
                 enroll.assert_not_called()
                 self.assertEqual(sudo.call_args_list[0].args[-2:], (m.HOSTS["terry"], m.HOSTS["gary"]))
