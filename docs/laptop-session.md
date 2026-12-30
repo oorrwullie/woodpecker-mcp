@@ -43,7 +43,7 @@ Before starting the LAN listener, inspect Terry's existing firewall and
 configure a persistent TCP/8192 rule allowing Gary only (and local
 traffic); do not replace existing rules. The coordinator will ask for
 confirmation and then verify that Gary receives HTTP 401 and Reg cannot
-connect. The direct LAN hop is unencrypted; public HTTPS and bearer
+connect. The service is enabled at boot only after both checks pass. The direct LAN hop is unencrypted; public HTTPS and bearer
 authentication remain mandatory. Grant `--ci 1:main,3:main` only after
 approving those CI-only repositories and branches. Omit `--ci` for read-only. The installer prompts for the upstream
 credential with echo disabled; the diagnostics token is optional. The
@@ -139,7 +139,8 @@ and the dedicated API token with echo disabled. It verifies local
 unauthenticated rejection and authenticated health. Confirm on Gary that
 `curl --noproxy '*' --max-time 5 -s -o /dev/null -w '%{http_code}' http://192.168.68.59:8192/health`
 returns 401; the same check on Reg must fail to connect (000). If either
-check fails, stop the gateway and inspect firewall and listener state.
+check fails, disable and stop the gateway and inspect firewall and listener state.
+Only after both checks pass, run `sudo systemctl enable woodpecker-mcp.service` on Terry.
 
 ## 3. Ingress and Site
 
