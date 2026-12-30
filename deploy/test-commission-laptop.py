@@ -53,6 +53,28 @@ class CoordinatorTests(unittest.TestCase):
             self.assertTrue(all(str(c.args[1]).endswith(".pub") for c in export.call_args_list))
             self.assertEqual(copy.call_count, 4)
 
+    def test_direct_lan_install_and_failure_stop(self):
+        a = SimpleNamespace(project="woodpecker", apply=True, repo="/tmp/wp", repos="1,3",
+                            ci="1:main,3:main", gary="gary", terry="terry", reg="reg")
+        r = {"commit": "a" * 40, "binary": "/tmp/release/woodpecker-mcp", "sha256": "b" * 64}
+        for blocked in (False, True):
+            with self.subTest(blocked=blocked), patch.object(m, "read_receipt", return_value=r), \
+                    patch.object(m, "check_host"), patch("builtins.input", return_value="yes"), \
+                    patch.object(m, "distribute", return_value="/tmp/stage/deploy") as distribute, \
+                    patch.object(m, "digest", return_value=r["sha256"]), patch.object(m, "public_copy"), \
+                    patch.object(m, "enroll") as enroll, patch.object(m, "sudo") as sudo, \
+                    patch.object(m, "remote", side_effect=[None, m.subprocess.CalledProcessError(1, "probe") if blocked else None]) as remote:
+                if blocked:
+                    with self.assertRaises(m.subprocess.CalledProcessError):
+                        m.install(a)
+                    sudo.assert_called_with("terry", "systemctl", "stop", "woodpecker-mcp.service")
+                else:
+                    m.install(a)
+                distribute.assert_called_once_with("terry", Path(a.repo) / "deploy")
+                enroll.assert_not_called()
+                self.assertEqual(sudo.call_args_list[0].args[-2:], (m.HOSTS["terry"], m.HOSTS["gary"]))
+                self.assertEqual([c.args[0] for c in remote.call_args_list], ["gary", "reg"])
+
     def test_path_validation(self):
         for p in ("relative", "/tmp/../etc/key", "/tmp/x;cmd", "/tmp/foo bar"):
             with self.assertRaises(ValueError):
