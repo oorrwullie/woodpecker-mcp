@@ -24,6 +24,10 @@ func main() {
 	if err := g.configureOperations(os.Getenv("WOODPECKER_CI_REPOS"), os.Getenv("WOODPECKER_DIAGNOSTICS_TOKEN")); err != nil {
 		log.Fatal(err)
 	}
-	s := &http.Server{Addr: "127.0.0.1:8192", Handler: g, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
+	ingress, err := configureIngress(os.Getenv("WOODPECKER_LAN_IP"), os.Getenv("WOODPECKER_INGRESS_IP"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	s := &http.Server{Addr: ingress.address, Handler: ingress.restrict(g), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 	log.Fatal(s.ListenAndServe())
 }
