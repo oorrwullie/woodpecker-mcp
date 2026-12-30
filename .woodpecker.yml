@@ -1,0 +1,22 @@
+when:
+  - event: pull_request
+    branch: main
+    path:
+      exclude: ["docs/**", "*.md", "**/*.md", ".github/workflows/**"]
+      on_empty: false
+  - event: manual
+steps:
+  - name: verify-gateway
+    image: golang:1.26.12-trixie
+    environment:
+      GOMAXPROCS: "2"
+      CGO_ENABLED: "1"
+      GOTOOLCHAIN: local
+      GOFLAGS: "-mod=readonly"
+    commands:
+      - test "$(git rev-parse HEAD)" = "$CI_COMMIT_SHA"
+      - test "$(go env GOARCH)" = arm64
+      - apt-get update -qq
+      - apt-get install -y --no-install-recommends nodejs python3
+      - sh deploy/verify.sh
+      - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./...
